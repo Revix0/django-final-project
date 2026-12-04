@@ -3,9 +3,9 @@ from . import views
 
 urlpatterns = [
     path("courses/<int:course_id>/", views.course_details, name="course_details"),
-    path("courses/<int:course_id>/exam/submit/", views.submit, name="submit"),
+    path("submit/<int:course_id>/", views.submit, name="submit"),
     path(
-        "courses/<int:course_id>/submission/<int:submission_id>/result/",
+        "show_exam_result/<int:course_id>/<int:submission_id>/",
         views.show_exam_result,
         name="show_exam_result",
     ),
