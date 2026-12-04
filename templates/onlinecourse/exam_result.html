@@ -13,18 +13,25 @@
         <h1 class="h2 fw-bold">Exam completed</h1>
         <p class="text-secondary">Review your answers and keep practising.</p>
       {% endif %}
-      <div class="display-6 fw-bold">{{ earned_marks }} / {{ total_marks }}</div>
-      <p class="text-secondary mb-1">Your exam score</p>
-      <span class="badge text-bg-primary">{{ percentage }}%</span>
+      <div class="display-6 fw-bold">{{ grade }}%</div>
+      <p class="text-secondary mb-1">{{ total_score }} of {{ total_grade }} available points</p>
     </div>
     <hr class="my-4">
     <h2 class="h5 fw-bold mb-3">Answer review</h2>
-    {% for submission in submissions %}
+    {% for item in question_results %}
       <div class="border rounded p-3 mb-3">
-        <p class="fw-semibold mb-2">{{ forloop.counter }}. {{ submission.question.question_text }}</p>
-        <p class="mb-1"><strong>Your answer:</strong> {{ submission.choice|default:"No answer" }}</p>
-        {% if submission.is_correct %}
-          <span class="text-success small fw-semibold">Correct (+{{ submission.question.points }} marks)</span>
+        <p class="fw-semibold mb-2">{{ forloop.counter }}. {{ item.question.text }}</p>
+        {% for choice in item.question.choice_set.all %}
+          <div class="d-flex justify-content-between gap-3 py-1">
+            <span>{{ choice.text }}</span>
+            <span class="small">
+              {% if choice.id in selected_ids %}Selected{% endif %}
+              {% if choice.is_correct %} · Correct answer{% endif %}
+            </span>
+          </div>
+        {% endfor %}
+        {% if item.correct %}
+          <span class="text-success small fw-semibold">Correct (+{{ item.question.grade }} marks)</span>
         {% else %}
           <span class="text-danger small fw-semibold">Incorrect (0 marks)</span>
         {% endif %}
