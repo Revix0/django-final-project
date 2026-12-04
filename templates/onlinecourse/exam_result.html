@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Exam result | OnlineCourse{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <div class="card border-0 shadow-sm text-center"><div class="card-body p-5">
+    {% if submission.is_correct %}
+      <div class="display-4 mb-3">🎉</div><h1 class="h2 fw-bold text-success">Congratulations!</h1>
+      <p class="text-secondary">Your answer is correct.</p>
+    {% else %}
+      <div class="display-4 mb-3">📝</div><h1 class="h2 fw-bold">Attempt recorded</h1>
+      <p class="text-secondary">Your answer was not correct. Review the lesson and try again.</p>
+    {% endif %}
+    <hr class="my-4">
+    <p class="text-start"><strong>Question:</strong> {{ submission.question.question_text }}</p>
+    <p class="text-start"><strong>Your answer:</strong> {{ submission.choice|default:"No answer" }}</p>
+    <p class="text-start"><strong>Score:</strong> {% if submission.is_correct %}{{ submission.question.points }} / {{ submission.question.points }}{% else %}0 / {{ submission.question.points }}{% endif %}</p>
+    <a class="btn btn-primary mt-3" href="{% url 'course_details' submission.question.lesson.course_id %}">Return to course</a>
+  </div></div>
+</div></div>
+{% endblock %}
