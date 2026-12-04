@@ -19,9 +19,9 @@ jobs:
         run: pip install -r requirements.txt
       - name: Check Django configuration
         run: python manage.py check
-      - name: Create and apply migrations
-        run: |
-          python manage.py makemigrations onlinecourse
-          python manage.py migrate --noinput
+      - name: Check migration consistency
+        run: python manage.py makemigrations --check --dry-run
+      - name: Apply database migrations
+        run: python manage.py migrate --noinput
       - name: Run automated tests
         run: python manage.py test
