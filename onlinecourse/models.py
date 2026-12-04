@@ -46,37 +46,83 @@ class Lesson(models.Model):
         return self.title
 
 
-class Question(models.Model):
-    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="questions")
-    question_text = models.TextField()
-    points = models.PositiveIntegerField(default=1)
+class Enrollment(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    date_enrolled = models.DateField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "course"], name="unique_course_enrollment")
+        ]
 
     def __str__(self):
-        return self.question_text[:80]
+        return f"{self.user} enrolled in {self.course}"
+
+
+class Question(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="question_set")
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="questions")
+    text = models.CharField(max_length=200, default="Question")
+    grade = models.FloatField(default=1)
+    # Compatibility fields retained for existing admin data and old links.
+    question_text = models.TextField(blank=True)
+    points = models.PositiveIntegerField(default=1)
+
+    def save(self, *args, **kwargs):
+        if self.lesson_id:
+            self.course_id = self.lesson.course_id
+        if self.text == "Question" and self.question_text:
+            self.text = self.question_text[:200]
+        if not self.question_text:
+            self.question_text = self.text
+        if self.grade == 1 and self.points != 1:
+            self.grade = self.points
+        super().save(*args, **kwargs)
+
+    def is_get_score(self, selected):
+        selected_ids = {
+            item.pk if isinstance(item, Choice) else int(item)
+            for item in selected
+            if item is not None
+        }
+        correct_ids = set(self.choice_set.filter(is_correct=True).values_list("id", flat=True))
+        return bool(correct_ids) and selected_ids == correct_ids
+
+    def __str__(self):
+        return self.text
 
 
 class Choice(models.Model):
-    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="choices")
-    choice_text = models.CharField(max_length=255)
+    question = models.ForeignKey(Question, on_delete=models.CASCADE)
+    text = models.CharField(max_length=200, default="Choice")
+    choice_text = models.CharField(max_length=255, blank=True)
     is_correct = models.BooleanField(default=False)
 
+    def save(self, *args, **kwargs):
+        if self.text == "Choice" and self.choice_text:
+            self.text = self.choice_text[:200]
+        if not self.choice_text:
+            self.choice_text = self.text
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return self.choice_text
+        return self.text
 
 
 class Submission(models.Model):
-    learner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="exam_submissions")
-    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="submissions")
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
+    choices = models.ManyToManyField(Choice, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    # Compatibility fields retained for previous submissions.
+    learner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="exam_submissions")
+    question = models.ForeignKey(Question, on_delete=models.CASCADE, null=True, blank=True, related_name="submissions")
     choice = models.ForeignKey(Choice, on_delete=models.SET_NULL, null=True, blank=True)
     submitted_at = models.DateTimeField(auto_now_add=True)
     is_correct = models.BooleanField(default=False)
 
     class Meta:
-        ordering = ["-submitted_at"]
-
-    def save(self, *args, **kwargs):
-        self.is_correct = bool(self.choice_id and self.choice.is_correct and self.choice.question_id == self.question_id)
-        super().save(*args, **kwargs)
+        ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.learner} — {self.question}"
+        return f"Submission #{self.pk} by {self.enrollment.user}"
