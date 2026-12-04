@@ -27,10 +27,25 @@
     {% empty %}
       <div class="alert alert-info">No lessons have been added to this course yet.</div>
     {% endfor %}
-    {% if course.lessons.all %}
-      <div class="mt-4">
-        <a class="btn btn-primary btn-lg" href="{% url 'submit' course.id %}">Start course exam</a>
-      </div>
+    {% if course.question_set.exists %}
+      <form method="post" action="{% url 'submit' course.id %}" class="mt-4">
+        {% csrf_token %}
+        {% for question in course.question_set.all %}
+          <fieldset class="card border-0 shadow-sm mb-3">
+            <div class="card-body p-4">
+              <legend class="h5">{{ forloop.counter }}. {{ question.text }}</legend>
+              <p class="small text-secondary">{{ question.grade }} mark(s)</p>
+              {% for choice in question.choice_set.all %}
+                <div class="form-check my-2">
+                  <input class="form-check-input" type="checkbox" name="choice_{{ question.id }}" id="choice_{{ choice.id }}" value="{{ choice.id }}">
+                  <label class="form-check-label" for="choice_{{ choice.id }}">{{ choice.text }}</label>
+                </div>
+              {% endfor %}
+            </div>
+          </fieldset>
+        {% endfor %}
+        <button class="btn btn-primary btn-lg" type="submit">Submit exam</button>
+      </form>
     {% endif %}
   </div>
 </div>
