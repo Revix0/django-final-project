@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Submit answer | OnlineCourse{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <div class="card border-0 shadow-sm"><div class="card-body p-4 p-md-5">
+    <a href="{% url 'course_details' question.lesson.course_id %}" class="text-decoration-none">&larr; Back to course</a>
+    <h1 class="h3 fw-bold mt-3">Mock exam</h1>
+    <p class="text-secondary">Select one answer, then submit it for evaluation.</p>
+    <form method="post">{% csrf_token %}
+      <fieldset class="mb-4"><legend class="h5">{{ question.question_text }}</legend>
+        {% for radio in form.choice %}<div class="form-check my-2">{{ radio.tag }} <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>{% endfor %}
+        {% for error in form.choice.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </fieldset>
+      <button class="btn btn-primary" type="submit">Submit answer</button>
+    </form>
+  </div></div>
+</div></div>
+{% endblock %}
