@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ course.name }} | OnlineCourse{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <a class="text-decoration-none" href="/">&larr; Courses</a>
+    <div class="card border-0 shadow-sm mt-3">
+      <div class="card-body p-4 p-md-5">
+        <span class="badge text-bg-primary mb-3">Course</span>
+        <h1 class="display-6 fw-bold">{{ course.name }}</h1>
+        <p class="text-secondary mb-2">{{ course.description }}</p>
+        {% if course.instructor %}<p class="small text-secondary">Instructor: {{ course.instructor }}</p>{% endif %}
+      </div>
+    </div>
+    <h2 class="h4 fw-bold mt-5 mb-3">Course lessons</h2>
+    {% for lesson in course.lessons.all %}
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div><span class="text-primary small fw-semibold">LESSON {{ lesson.order }}</span><h3 class="h5 mt-1">{{ lesson.title }}</h3></div>
+          </div>
+          {% if lesson.content %}<p class="text-secondary mb-3">{{ lesson.content|linebreaksbr }}</p>{% endif %}
+          {% if lesson.questions.exists %}
+            <div class="mt-3"><span class="small text-secondary">{{ lesson.questions.count }} practice question(s)</span>
+              {% for question in lesson.questions.all %}
+                <div class="border-top mt-2 pt-3">
+                  <p class="mb-2">{{ question.question_text }}</p>
+                  <a class="btn btn-sm btn-outline-primary" href="{% url 'submit' question.id %}">Attempt question</a>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <div class="alert alert-info">No lessons have been added to this course yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
