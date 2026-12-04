@@ -1,8 +1,10 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
+from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
-from .models import Choice, Course, Question, Submission
+from django.urls import reverse
+
+from .models import Choice, Course, Enrollment, Question, Submission
 
 
 def course_details(request, course_id):
@@ -15,82 +17,79 @@ def course_details(request, course_id):
 
 @login_required
 def submit(request, course_id):
-    """Display and process one exam containing every question in a course."""
+    if request.method != "POST":
+        return HttpResponseBadRequest("Exam submissions must use POST.")
+
     course = get_object_or_404(Course, pk=course_id)
-    questions = list(
-        Question.objects.filter(lesson__course=course).prefetch_related("choices").order_by("lesson__order", "id")
+    enrollment, _ = Enrollment.objects.get_or_create(user=request.user, course=course)
+    questions = list(Question.objects.filter(course=course).prefetch_related("choice_set"))
+
+    selected_choices = []
+    for key, values in request.POST.lists():
+        if key.startswith("choice"):
+            for value in values:
+                if value.isdigit():
+                    selected_choices.append(int(value))
+
+    valid_choices = list(
+        Choice.objects.filter(pk__in=selected_choices, question__course=course)
+        .select_related("question")
     )
+    if len(valid_choices) != len(set(selected_choices)):
+        messages.error(request, "One or more selected answers are invalid.")
+        return redirect("course_details", course_id=course.id)
 
-    if not questions:
-        messages.warning(request, "This course does not have any exam questions yet.")
-        return redirect("course_details", course_id=course.pk)
+    submission = Submission.objects.create(enrollment=enrollment)
+    submission.choices.set(valid_choices)
 
-    if request.method == "POST":
-        selected_choices = []
-        errors = []
-
-        for question in questions:
-            choice_id = request.POST.get(f"question_{question.pk}")
-            if not choice_id:
-                errors.append(f"Please answer: {question.question_text}")
-                continue
-
-            try:
-                choice = question.choices.get(pk=choice_id)
-            except (Choice.DoesNotExist, ValueError, TypeError):
-                errors.append(f"Select a valid answer for: {question.question_text}")
-                continue
-
-            selected_choices.append((question, choice))
-
-        if errors:
-            for error in errors:
-                messages.error(request, error)
-            return render(request, "onlinecourse/submit.html", {"course": course, "questions": questions})
-
-        # Save all answers together so an exam cannot be partially recorded.
-        with transaction.atomic():
-            submissions = [
-                Submission.objects.create(learner=request.user, question=question, choice=choice)
-                for question, choice in selected_choices
-            ]
-
-        # Keep this attempt's submissions separate from previous attempts.
-        request.session[f"exam_submission_ids_{course.pk}"] = [item.pk for item in submissions]
-        messages.success(request, "Your exam has been submitted.")
-        return redirect("show_exam_result", course_id=course.pk)
-
-    return render(request, "onlinecourse/submit.html", {"course": course, "questions": questions})
+    return redirect(
+        "show_exam_result",
+        course_id=course.id,
+        submission_id=submission.id,
+    )
 
 
 @login_required
-def show_exam_result(request, course_id):
-    """Calculate the current learner's score for the most recently submitted course exam."""
+def show_exam_result(request, course_id, submission_id):
     course = get_object_or_404(Course, pk=course_id)
-    submission_ids = request.session.get(f"exam_submission_ids_{course.pk}", [])
-
-    submissions = list(
-        Submission.objects.filter(
-            pk__in=submission_ids,
-            learner=request.user,
-            question__lesson__course=course,
-        ).select_related("question", "choice").order_by("question__lesson__order", "question_id")
+    submission = get_object_or_404(
+        Submission,
+        pk=submission_id,
+        enrollment__user=request.user,
+        enrollment__course=course,
     )
 
-    if not submissions:
-        messages.info(request, "Submit the course exam before viewing its result.")
-        return redirect("submit", course_id=course.pk)
+    selected_choices = list(submission.choices.select_related("question"))
+    selected_ids = [choice.id for choice in selected_choices]
+    total_grade = sum(question.grade for question in Question.objects.filter(course=course))
+    total_score = 0
+    question_results = []
 
-    total_marks = sum(item.question.points for item in submissions)
-    earned_marks = sum(item.question.points for item in submissions if item.is_correct)
-    percentage = round((earned_marks / total_marks) * 100, 2) if total_marks else 0
+    for question in Question.objects.filter(course=course).prefetch_related("choice_set"):
+        selected_for_question = [
+            choice.id for choice in selected_choices if choice.question_id == question.id
+        ]
+        correct = question.is_get_score(selected_for_question)
+        if correct:
+            total_score += question.grade
+        question_results.append({
+            "question": question,
+            "selected_choices": [
+                choice for choice in question.choice_set.all() if choice.id in selected_ids
+            ],
+            "correct": correct,
+        })
 
+    grade = round((total_score / total_grade) * 100) if total_grade else 0
     context = {
         "course": course,
-        "submissions": submissions,
-        "total_marks": total_marks,
-        "earned_marks": earned_marks,
-        "percentage": percentage,
-        "passed": percentage >= 50,
+        "submission": submission,
+        "selected_ids": selected_ids,
+        "choices": submission.choices.all(),
+        "grade": grade,
+        "total_score": total_score,
+        "total_grade": total_grade,
+        "question_results": question_results,
+        "passed": grade >= 70,
     }
     return render(request, "onlinecourse/exam_result.html", context)
