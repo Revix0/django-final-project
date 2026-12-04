@@ -16,37 +16,80 @@ class OnlineCourseFlowTests(TestCase):
         self.question = Question.objects.create(lesson=self.lesson, question_text="Which keyword defines a function?", points=2)
         self.correct = Choice.objects.create(question=self.question, choice_text="def", is_correct=True)
         self.incorrect = Choice.objects.create(question=self.question, choice_text="class", is_correct=False)
+        self.second_question = Question.objects.create(lesson=self.lesson, question_text="Which type stores whole numbers?", points=3)
+        self.second_correct = Choice.objects.create(question=self.second_question, choice_text="int", is_correct=True)
+        self.second_incorrect = Choice.objects.create(question=self.second_question, choice_text="str", is_correct=False)
 
-    def test_course_details_displays_course_and_lesson(self):
+    def test_course_details_displays_course_and_exam_link(self):
         response = self.client.get(reverse("course_details", args=[self.course.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Python Foundations")
         self.assertContains(response, "Variables")
+        self.assertContains(response, "Start course exam")
 
     def test_submit_requires_login(self):
-        response = self.client.get(reverse("submit", args=[self.question.pk]))
+        response = self.client.get(reverse("submit", args=[self.course.pk]))
         self.assertEqual(response.status_code, 302)
 
-    def test_correct_submission_and_result(self):
+    def test_exam_submission_calculates_course_grade(self):
         self.client.force_login(self.user)
-        response = self.client.post(reverse("submit", args=[self.question.pk]), {"choice": self.correct.pk})
-        self.assertRedirects(response, reverse("show_exam_result", args=[1]))
-        submission = Submission.objects.get()
-        self.assertTrue(submission.is_correct)
-        result = self.client.get(reverse("show_exam_result", args=[submission.pk]))
+        response = self.client.post(
+            reverse("submit", args=[self.course.pk]),
+            {
+                f"question_{self.question.pk}": self.correct.pk,
+                f"question_{self.second_question.pk}": self.second_incorrect.pk,
+            },
+        )
+        result_url = reverse("show_exam_result", args=[self.course.pk])
+        self.assertRedirects(response, result_url)
+        self.assertEqual(Submission.objects.count(), 2)
+
+        result = self.client.get(result_url)
+        self.assertEqual(result.status_code, 200)
+        self.assertContains(result, "2 / 5")
+        self.assertContains(result, "40.0%")
+        self.assertContains(result, "Answer review")
+
+    def test_perfect_exam_grade(self):
+        self.client.force_login(self.user)
+        self.client.post(
+            reverse("submit", args=[self.course.pk]),
+            {
+                f"question_{self.question.pk}": self.correct.pk,
+                f"question_{self.second_question.pk}": self.second_correct.pk,
+            },
+        )
+        result = self.client.get(reverse("show_exam_result", args=[self.course.pk]))
+        self.assertContains(result, "5 / 5")
+        self.assertContains(result, "100.0%")
         self.assertContains(result, "Congratulations!")
-        self.assertContains(result, "2 / 2")
 
-    def test_incorrect_submission_is_scored_zero(self):
+    def test_exam_requires_an_answer_for_every_question(self):
         self.client.force_login(self.user)
-        self.client.post(reverse("submit", args=[self.question.pk]), {"choice": self.incorrect.pk})
-        submission = Submission.objects.get()
-        self.assertFalse(submission.is_correct)
+        response = self.client.post(
+            reverse("submit", args=[self.course.pk]),
+            {f"question_{self.question.pk}": self.correct.pk},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Submission.objects.count(), 0)
+        self.assertContains(response, "Please answer")
 
-    def test_question_rejects_choice_from_another_question(self):
+    def test_result_requires_a_submitted_exam(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("show_exam_result", args=[self.course.pk]))
+        self.assertRedirects(response, reverse("submit", args=[self.course.pk]))
+
+    def test_exam_rejects_a_choice_from_another_question(self):
         other_question = Question.objects.create(lesson=self.lesson, question_text="Other question")
         foreign_choice = Choice.objects.create(question=other_question, choice_text="Other")
         self.client.force_login(self.user)
-        response = self.client.post(reverse("submit", args=[self.question.pk]), {"choice": foreign_choice.pk})
+        response = self.client.post(
+            reverse("submit", args=[self.course.pk]),
+            {
+                f"question_{self.question.pk}": foreign_choice.pk,
+                f"question_{self.second_question.pk}": self.second_correct.pk,
+            },
+        )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Submission.objects.count(), 0)
+        self.assertContains(response, "Select a valid answer")
