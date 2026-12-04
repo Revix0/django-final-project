@@ -86,10 +86,11 @@ def show_exam_result(request, course_id, submission_id):
         "submission": submission,
         "selected_ids": selected_ids,
         "choices": submission.choices.all(),
+        "selected_choices": selected_choices,
         "grade": grade,
         "total_score": total_score,
         "total_grade": total_grade,
         "question_results": question_results,
         "passed": grade >= 70,
     }
-    return render(request, "onlinecourse/exam_result.html", context)
+    return render(request, "onlinecourse/exam_result_bootstrap.html", context)
