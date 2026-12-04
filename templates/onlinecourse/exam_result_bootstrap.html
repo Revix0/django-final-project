@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Exam result | OnlineCourse{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+  <div class="card border-0 shadow-sm"><div class="card-body p-4 p-md-5">
+    <div class="text-center mb-4">
+      {% if passed %}
+        <div class="display-4 mb-3">🎉</div>
+        <h1 class="h2 fw-bold text-success">Congratulations!</h1>
+        <p class="text-secondary">You passed the {{ course.name }} exam.</p>
+      {% else %}
+        <div class="display-4 mb-3">📝</div>
+        <h1 class="h2 fw-bold">Exam completed</h1>
+        <p class="text-secondary">Review your answers and keep practising.</p>
+      {% endif %}
+      <div class="display-6 fw-bold">{{ grade }}%</div>
+      <p class="text-secondary mb-1">{{ total_score }} of {{ total_grade }} available points</p>
+    </div>
+    <hr class="my-4">
+    <h2 class="h5 fw-bold mb-3">Answer review</h2>
+    {% for item in question_results %}
+      <div class="border rounded p-3 mb-3">
+        <p class="fw-semibold mb-2">{{ forloop.counter }}. {{ item.question.text }}</p>
+        {% for choice in item.question.choice_set.all %}
+          <div class="d-flex justify-content-between gap-3 py-1">
+            <span>{{ choice.text }}</span>
+            <span class="small">
+              {% if choice.id in selected_ids %}Selected{% endif %}
+              {% if choice.is_correct %} · Correct answer{% endif %}
+            </span>
+          </div>
+        {% endfor %}
+        {% if item.correct %}
+          <span class="text-success small fw-semibold">Correct (+{{ item.question.grade }} marks)</span>
+        {% else %}
+          <span class="text-danger small fw-semibold">Incorrect (0 marks)</span>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <div class="text-center">
+      <a class="btn btn-primary mt-3" href="{% url 'course_details' course.id %}">Return to course</a>
+    </div>
+  </div></div>
+</div></div>
+{% endblock %}
