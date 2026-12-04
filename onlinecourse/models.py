@@ -112,12 +112,12 @@ class Choice(models.Model):
 
 class Submission(models.Model):
     enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
-    choices = models.ManyToManyField(Choice, blank=True)
+    choices = models.ManyToManyField(Choice, blank=True, related_name="exam_submissions")
     created_at = models.DateTimeField(auto_now_add=True)
     # Compatibility fields retained for previous submissions.
     learner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="exam_submissions")
     question = models.ForeignKey(Question, on_delete=models.CASCADE, null=True, blank=True, related_name="submissions")
-    choice = models.ForeignKey(Choice, on_delete=models.SET_NULL, null=True, blank=True)
+    choice = models.ForeignKey(Choice, on_delete=models.SET_NULL, null=True, blank=True, related_name="legacy_submissions")
     submitted_at = models.DateTimeField(auto_now_add=True)
     is_correct = models.BooleanField(default=False)
 
